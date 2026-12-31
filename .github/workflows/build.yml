@@ -59,6 +59,7 @@ jobs:
       - name: Compile
         run: |
           cd tul
+          sed -i 's/void skb_reset_redirect(/void wg_skb_reset_redirect(/' net/wireguard/compat/compat.h
           yes | DS_NONINTERACTIVE=1 CR_TARGET=3 CR_COMPILER=4 CR_SELINUX=2 CR_KSU=n bash ds-build.sh 2>&1 | tee ../build.log
           ls DS/Product/*.img
       - uses: actions/upload-artifact@v4
