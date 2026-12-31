@@ -29,7 +29,7 @@ jobs:
           echo CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN=y >> .config
           make ARCH=arm64 olddefconfig >/dev/null
           cp .config ../$1.cfg
-          make ARCH=arm64 mrproper >/dev/null
+                    git clean -qfdx
           X
           bash cfg.sh ack && bash cfg.sh tul
           cat > gabung.py <<'X'
