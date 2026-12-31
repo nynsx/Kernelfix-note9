@@ -1,0 +1,20 @@
+name: Cek source Tulpar
+on: workflow_dispatch
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fL -o tul.zip https://github.com/duhansysl/exynos9810-kernel-tulpar/archive/refs/tags/V2.0.zip
+          unzip -q tul.zip -d tul && cd tul/*
+          {
+            echo "== ISI FOLDER UTAMA =="; ls -A
+            echo "== FILE CONFIG =="; find arch/arm64/configs -type f
+            for f in *.sh build.config*; do
+              [ -f "$f" ] && { echo "===== $f ====="; cat "$f"; }
+            done
+          } > ../../info-tulpar.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: info-tulpar
+          path: info-tulpar.txt
