@@ -59,6 +59,7 @@ jobs:
       - name: Compile
         run: |
           cd tul
+          printf '%s\n' '' CONFIG_CC_STACKPROTECTOR_STRONG=y CONFIG_UNMAP_KERNEL_AT_EL0=y CONFIG_ARM64_SSBD=y CONFIG_ARM64_SW_TTBR0_PAN=y '# CONFIG_KALLSYMS_ALL is not set' '# CONFIG_UPROBE_EVENT is not set' '# CONFIG_UPROBES is not set' >> arch/arm64/configs/duhan_defconfig
           yes | DS_NONINTERACTIVE=1 CR_TARGET=3 CR_COMPILER=4 CR_SELINUX=2 CR_KSU=n bash ds-build.sh || true
           sed -i 's/void skb_reset_redirect(/void wg_skb_reset_redirect(/' net/wireguard/compat/compat.h
           yes | DS_NONINTERACTIVE=1 CR_TARGET=3 CR_COMPILER=4 CR_SELINUX=2 CR_KSU=n bash ds-build.sh 2>&1 | tee ../build.log
