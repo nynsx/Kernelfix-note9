@@ -1,0 +1,71 @@
+name: Build Tulpar Note9
+on:
+  workflow_dispatch:
+    inputs:
+      tahap:
+        description: "0=asli 1=hardening 2=+debug off 3=+Samsung"
+        default: "1"
+        type: choice
+        options: ["0", "1", "2", "3"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAHAP: ${{ inputs.tahap }}
+    steps:
+      - name: Siapkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio zstd lz4 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+          git clone --depth 1 -b V1.16 https://github.com/duhansysl/exynos9810-kernel ack
+          git clone --depth 1 -b V2.0 --recurse-submodules --shallow-submodules https://github.com/duhansysl/exynos9810-kernel-tulpar tul
+      - name: Gabung config
+        run: |
+          cat > cfg.sh <<'X'
+          cd $1
+          for f in exynos9810 crownlte eur duhan; do
+            cat arch/arm64/configs/${f}_defconfig; echo
+          done > .config
+          echo CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN=y >> .config
+          make ARCH=arm64 olddefconfig >/dev/null
+          cp .config ../$1.cfg
+          make ARCH=arm64 mrproper >/dev/null
+          X
+          bash cfg.sh ack && bash cfg.sh tul
+          cat > gabung.py <<'X'
+          import os, re
+          t = int(os.environ["TAHAP"])
+          pola = [r"CC_STACKPROTECTOR\w*|UNMAP_KERNEL_AT_EL0|ARM64_SSBD|ARM64_SW_TTBR0_PAN",
+                  r"KALLSYMS_ALL|UPROBES|UPROBE_EVENTS?",
+                  r"(\w+_)?(DEFEX|TIMA|PROCA|RKP|KDP|DSMS|SEC_PARAM|KERNEL_PROTECTION|FIVE|ICD|SECURE_OS_CONTROL|LOD_SEC|MPSD|SEC_DEBUG)(_\w+)?"][:t]
+          def baca(f):
+              d = {}
+              for l in open(f):
+                  if m := re.match(r"(CONFIG_\w+)=(.*)", l.strip()): d[m[1]] = m[2]
+                  elif m := re.match(r"# (CONFIG_\w+) is not set", l): d[m[1]] = "n"
+              return d
+          a, b = baca("ack.cfg"), baca("tul.cfg")
+          ubah = {k: a.get(k, "n") for k in sorted(set(a) | set(b))
+                  if pola and re.fullmatch("CONFIG_(" + "|".join(pola) + ")", k) and a.get(k, "n") != b.get(k, "n")}
+          with open("tul/arch/arm64/configs/duhan_defconfig", "a") as f:
+              f.write("\n")
+              for k, v in ubah.items():
+                  f.write(f"# {k} is not set\n" if v == "n" else f"{k}={v}\n")
+          with open("laporan.txt", "w") as f:
+              for k, v in ubah.items():
+                  f.write(f"{k}: {b.get(k, 'n')} -> {v}\n")
+          X
+          python3 gabung.py && cat laporan.txt
+      - name: Compile
+        run: |
+          cd tul
+          yes | DS_NONINTERACTIVE=1 CR_TARGET=3 CR_COMPILER=4 CR_SELINUX=2 CR_KSU=n bash ds-build.sh 2>&1 | tee ../build.log
+          ls DS/Product/*.img
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hasil-tahap-${{ inputs.tahap }}
+          path: |
+            tul/DS/Product/*.img
+            laporan.txt
+            build.log
